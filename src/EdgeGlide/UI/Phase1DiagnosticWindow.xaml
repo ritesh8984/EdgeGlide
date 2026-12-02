@@ -1,0 +1,269 @@
+<Window x:Class="EdgeGlide.UI.Phase1DiagnosticWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EdgeGlide — Phase 3 Brightness &amp; Volume Diagnostics"
+        Width="820"
+        Height="720"
+        MinWidth="700"
+        MinHeight="600"
+        Background="#1E1E1E"
+        Foreground="#F3F3F3"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        WindowStartupLocation="CenterScreen">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="EdgeGlide — Phase 3 Brightness &amp; Volume Control Diagnostics"
+                       FontSize="18"
+                       FontWeight="SemiBold"/>
+            <TextBlock Text="Verifies non-blocking coalesced WMI brightness and NAudio Core Audio volume/mute control with hot-swap endpoint rebinding."
+                       Foreground="#B0B0B0"
+                       FontSize="12"
+                       Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Hardware Status Card -->
+        <Border Grid.Row="1"
+                Background="#2A2A2A"
+                BorderBrush="#3D3D3D"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12"
+                Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Detected Hardware &amp; OS Endpoints"
+                           FontWeight="SemiBold"
+                           FontSize="13"
+                           Margin="0,0,0,4"/>
+                <TextBlock x:Name="DeviceSummaryText"
+                           Text="Scanning..."
+                           FontFamily="Consolas"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="#8CD4FF"/>
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="BrightnessStatusText"
+                               Grid.Column="0"
+                               Text="Brightness: Checking..."
+                               FontFamily="Consolas"
+                               FontSize="11.5"
+                               Foreground="#F7C948"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="AudioStatusText"
+                               Grid.Column="2"
+                               Text="Audio: Checking..."
+                               FontFamily="Consolas"
+                               FontSize="11.5"
+                               Foreground="#60CDFF"
+                               TextTrimming="CharacterEllipsis"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Phase 3 Control Mode, FSM & System Levels Card -->
+        <Border Grid.Row="2"
+                Background="#2A2A2A"
+                BorderBrush="#3D3D3D"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12"
+                Margin="0,0,0,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="FSM State:"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Margin="0,0,6,0"/>
+                        <TextBlock x:Name="FsmStateText"
+                                   Text="Idle"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   FontSize="13"
+                                   Foreground="#8CD4FF"
+                                   Margin="0,0,18,0"/>
+
+                        <TextBlock Text="CursorFrozen:"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   Margin="0,0,6,0"/>
+                        <TextBlock x:Name="CursorFrozenText"
+                                   Text="False"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   FontSize="13"
+                                   Foreground="#6CCB5F"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <CheckBox x:Name="FreezeEnabledCheckBox"
+                                  Content="Enable Cursor Freeze"
+                                  IsChecked="True"
+                                  Foreground="#F3F3F3"
+                                  Margin="0,0,14,0"
+                                  Checked="OnFreezeToggleChanged"
+                                  Unchecked="OnFreezeToggleChanged"/>
+                        <CheckBox x:Name="DryRunCheckBox"
+                                  Content="Dry-Run Simulation"
+                                  IsChecked="False"
+                                  Foreground="#FCE100"
+                                  Checked="OnDryRunToggleChanged"
+                                  Unchecked="OnDryRunToggleChanged"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Brightness & Volume Bars -->
+                <Grid Grid.Row="1" Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock x:Name="BrightnessLabelText"
+                                       Text="Brightness (Live WMI)"
+                                       FontSize="12"
+                                       Foreground="#D4D4D4"/>
+                            <TextBlock x:Name="SimBrightnessText"
+                                       Text="--%"
+                                       FontFamily="Consolas"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Right"/>
+                        </DockPanel>
+                        <ProgressBar x:Name="SimBrightnessBar"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Value="0"
+                                     Height="8"
+                                     Foreground="#F7C948"
+                                     Background="#181818"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock x:Name="VolumeLabelText"
+                                       Text="Volume (Live Core Audio)"
+                                       FontSize="12"
+                                       Foreground="#D4D4D4"/>
+                            <TextBlock x:Name="SimVolumeText"
+                                       Text="--%"
+                                       FontFamily="Consolas"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Right"/>
+                        </DockPanel>
+                        <ProgressBar x:Name="SimVolumeBar"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Value="0"
+                                     Height="8"
+                                     Foreground="#60CDFF"
+                                     Background="#181818"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Grid.Row="2"
+                           x:Name="ControlModeBannerText"
+                           Text="Mode: Live OS Control (Left Edge → Screen Brightness | Right Edge → System Volume)"
+                           Foreground="#6CCB5F"
+                           FontSize="11.5"
+                           Margin="0,0,0,2"/>
+
+                <TextBlock Grid.Row="3"
+                           Text="Safety Failsafes: Press Esc anytime to unfreeze cursor | 4.0s stale-HID auto-Idle | Coalesced WMI (33ms) &amp; Audio (16ms)"
+                           Foreground="#9E9E9E"
+                           FontSize="11"/>
+            </Grid>
+        </Border>
+
+        <!-- Live Contact Telemetry Card -->
+        <Border Grid.Row="3"
+                Background="#2A2A2A"
+                BorderBrush="#3D3D3D"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12"
+                Margin="0,0,0,10">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,4">
+                    <TextBlock Text="Live Touch State" FontWeight="SemiBold" FontSize="13"/>
+                    <TextBlock x:Name="ContactCountText"
+                               Text="ContactCount: 0"
+                               FontFamily="Consolas"
+                               FontWeight="SemiBold"
+                               Foreground="#6CCB5F"
+                               HorizontalAlignment="Right"/>
+                </DockPanel>
+                <TextBlock x:Name="LiveContactsText"
+                           Text="Waiting for touchpad contact..."
+                           FontFamily="Consolas"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="#E6E6E6"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Scrolling Log Stream -->
+        <Border Grid.Row="4"
+                Background="#141414"
+                BorderBrush="#3D3D3D"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8">
+            <TextBox x:Name="LogOutputBox"
+                     Background="Transparent"
+                     Foreground="#D4D4D4"
+                     BorderThickness="0"
+                     FontFamily="Consolas"
+                     FontSize="11.5"
+                     IsReadOnly="True"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Auto"
+                     TextWrapping="NoWrap"/>
+        </Border>
+
+        <!-- Footer -->
+        <DockPanel Grid.Row="5" Margin="0,10,0,0">
+            <TextBlock x:Name="LogPathText"
+                       VerticalAlignment="Center"
+                       Foreground="#A0A0A0"
+                       FontSize="11.5"
+                       TextTrimming="CharacterEllipsis"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                <Button Content="Reset Dry-Run (50%)"
+                        Padding="12,6"
+                        Margin="0,0,8,0"
+                        Click="OnResetSimClick"/>
+                <Button Content="Refresh Hardware"
+                        Padding="12,6"
+                        Margin="0,0,8,0"
+                        Click="OnRefreshDevicesClick"/>
+                <Button Content="Clear View"
+                        Padding="12,6"
+                        Click="OnClearViewClick"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

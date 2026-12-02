@@ -1,0 +1,61 @@
+## EdgeGlide release binaries & packaging outputs
+dist/
+publish/
+artifacts/
+*.exe
+*.dll
+*.pdb
+
+## Local logs, runtime settings & crash dumps
+logs/
+*.log
+settings.json
+settings.json.tmp
+settings.json.corrupt.bak
+*.dmp
+*.tmp
+
+## .NET / MSBuild build outputs
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa]rm/
+[Aa]rm64/
+bld/
+[Ll]og/
+project.lock.json
+project.fragment.lock.json
+
+## Visual Studio / Rider / VS Code user files
+.vs/
+.vscode/
+.idea/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+*.swp
+
+## Test & coverage artifacts
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.info
+
+## NuGet packages
+*.nupkg
+*.snupkg
+*.nuget.props
+*.nuget.targets
+
+## OS thumbnails
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store

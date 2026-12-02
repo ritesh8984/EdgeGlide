@@ -1,0 +1,84 @@
+<Application x:Class="EdgeGlide.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <SolidColorBrush x:Key="ThemeSurfaceHudPill" Color="#EE1F1F1F"/>
+        <SolidColorBrush x:Key="ThemeBorderSubtle" Color="#28FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeTextPrimary" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeTextSecondary" Color="#B3FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeAccentFill" Color="#60CDFF"/>
+        <SolidColorBrush x:Key="ThemeTrackBackground" Color="#33FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeMenuBackground" Color="#2C2C2C"/>
+        <SolidColorBrush x:Key="ThemeMenuBorder" Color="#30FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeMenuHover" Color="#18FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeMenuDisabledText" Color="#70FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeStatusSuccess" Color="#6CCB5F"/>
+        <SolidColorBrush x:Key="ThemeStatusWarning" Color="#FCE100"/>
+
+        <Style x:Key="EdgeGlideMenuItemStyle" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimary}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="ItemBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="4"
+                                Margin="4,1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header"
+                                              RecognizesAccessKey="True"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ThemeMenuHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeMenuDisabledText}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="EdgeGlideSeparatorStyle" TargetType="Separator">
+            <Setter Property="Margin" Value="8,4"/>
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Background="{DynamicResource ThemeMenuBorder}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="EdgeGlideContextMenuStyle" TargetType="ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource ThemeMenuBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeMenuBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="2,4"/>
+            <Setter Property="HasDropShadow" Value="True"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource EdgeGlideMenuItemStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ItemsPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Application.Resources>
+</Application>
