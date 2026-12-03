@@ -533,10 +533,12 @@ internal sealed class RawTouchpadListener : IDisposable
         }
 
         int reportedContactCount = contactCountResult == Hid.HIDP_STATUS_SUCCESS ? (int)rawContactCount : 0;
-        var parsedContacts = new List<TouchContact>(state.Slots.Count);
+        List<TouchContact> parsedContacts = state.ScratchContacts;
+        parsedContacts.Clear();
 
-        foreach (ContactSlotDescriptor slot in state.Slots)
+        for (int s = 0; s < state.Slots.Count; s++)
         {
+            ContactSlotDescriptor slot = state.Slots[s];
             uint usageLen = (uint)state.UsageScratchBuffer.Length;
             int btnStatus = Hid.HidP_GetUsages(
                 Hid.HIDP_REPORT_TYPE.HidP_Input,
@@ -655,11 +657,7 @@ internal sealed class RawTouchpadListener : IDisposable
             if (state.PendingExpectedSlots > 0)
             {
                 // Flush any unfinished prior hybrid sequence before starting the new frame.
-                var flushed = new TouchFrame(
-                    state.Info.DeviceHandle,
-                    state.PendingContacts.ToArray(),
-                    state.PendingContacts.Count,
-                    nowTicks);
+                TouchFrame flushed = CreateSnapshotFrame(state.Info.DeviceHandle, state.PendingContacts, nowTicks);
                 state.ResetPending();
                 TouchFrameReceived?.Invoke(flushed);
             }
@@ -667,11 +665,7 @@ internal sealed class RawTouchpadListener : IDisposable
             if (reportedContactCount <= slotsPerPacket)
             {
                 // All contacts (including TipSwitch=0 lift reports) fit in this single HID packet.
-                var frame = new TouchFrame(
-                    state.Info.DeviceHandle,
-                    parsedContacts,
-                    parsedContacts.Count,
-                    nowTicks);
+                TouchFrame frame = CreateSnapshotFrame(state.Info.DeviceHandle, parsedContacts, nowTicks);
                 TouchFrameReceived?.Invoke(frame);
             }
             else
@@ -693,11 +687,7 @@ internal sealed class RawTouchpadListener : IDisposable
 
             if (state.PendingSlotsSeen >= state.PendingExpectedSlots)
             {
-                var merged = new TouchFrame(
-                    state.Info.DeviceHandle,
-                    state.PendingContacts.ToArray(),
-                    state.PendingContacts.Count,
-                    nowTicks);
+                TouchFrame merged = CreateSnapshotFrame(state.Info.DeviceHandle, state.PendingContacts, nowTicks);
                 state.ResetPending();
                 TouchFrameReceived?.Invoke(merged);
             }
@@ -707,13 +697,20 @@ internal sealed class RawTouchpadListener : IDisposable
 
         state.ResetPending();
 
-        var singleOrLiftFrame = new TouchFrame(
-            state.Info.DeviceHandle,
-            parsedContacts,
-            parsedContacts.Count,
-            nowTicks);
+        TouchFrame singleOrLiftFrame = CreateSnapshotFrame(state.Info.DeviceHandle, parsedContacts, nowTicks);
         TouchFrameReceived?.Invoke(singleOrLiftFrame);
     }
+
+    private static TouchFrame CreateSnapshotFrame(
+        IntPtr deviceHandle,
+        List<TouchContact> contacts,
+        long timestampTicks) =>
+        contacts.Count switch
+        {
+            0 => TouchFrame.CreateEmpty(deviceHandle, timestampTicks),
+            1 => TouchFrame.CreateSingle(deviceHandle, contacts[0], timestampTicks),
+            _ => new TouchFrame(deviceHandle, contacts.ToArray(), contacts.Count, timestampTicks)
+        };
 
     private static int SignExtendIfNeeded(uint rawValue, int logicalMin, ushort bitSize)
     {
@@ -823,6 +820,7 @@ internal sealed class RawTouchpadListener : IDisposable
             UsageScratchBuffer = new ushort[Math.Max(16, maxButtonCaps)];
             ContactCount = contactCount;
             Slots = slots;
+            ScratchContacts = new List<TouchContact>(Math.Max(2, slots.Count));
         }
 
         public TouchpadDeviceInfo Info { get; }
@@ -830,6 +828,7 @@ internal sealed class RawTouchpadListener : IDisposable
         public ushort[] UsageScratchBuffer { get; }
         public ContactCountDescriptor ContactCount { get; }
         public List<ContactSlotDescriptor> Slots { get; }
+        public List<TouchContact> ScratchContacts { get; }
         public List<TouchContact> PendingContacts { get; } = new();
         public int PendingExpectedSlots { get; set; }
         public int PendingSlotsSeen { get; set; }

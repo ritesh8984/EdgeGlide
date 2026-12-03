@@ -11,9 +11,11 @@
     <ApplicationIcon>Assets\edgeglide-active.ico</ApplicationIcon>
     <AssemblyName>EdgeGlide</AssemblyName>
     <RootNamespace>EdgeGlide</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Deterministic>true</Deterministic>
     <PublishTrimmed>false</PublishTrimmed>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'win-x64'">

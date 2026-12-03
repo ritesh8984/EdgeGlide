@@ -56,6 +56,8 @@ public partial class HudOverlayWindow : Window
         _fadeOutAnimation.Completed += OnFadeOutCompleted;
     }
 
+    public event Action? FadeOutSettled;
+
     public void UpdatePositionSetting(string hudPosition)
     {
         _hudPosition = hudPosition is "EdgeAligned" or "BottomCenter" or "TopCenter"
@@ -223,7 +225,16 @@ public partial class HudOverlayWindow : Window
             BeginAnimation(OpacityProperty, null);
             Opacity = 0.0;
             Visibility = Visibility.Collapsed;
+            FadeOutSettled?.Invoke();
         }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _hideTimer.Stop();
+        _hideTimer.Tick -= OnHideTimerTick;
+        _fadeOutAnimation.Completed -= OnFadeOutCompleted;
+        base.OnClosed(e);
     }
 
     public void ForceHideImmediate()

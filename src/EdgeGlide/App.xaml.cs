@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using EdgeGlide.Core;
 using EdgeGlide.Models;
@@ -36,6 +38,7 @@ public partial class App : Application
     private RawTouchpadListener? _touchpadListener;
     private HudOverlayWindow? _hudWindow;
     private TrayManager? _trayManager;
+    private MemoryTrimmer? _memoryTrimmer;
     private SettingsWindow? _settingsWindow;
     private Phase1DiagnosticWindow? _diagnosticWindow;
 
@@ -45,6 +48,9 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Force WPF software rasterizer before loading any windows/resources to avoid Direct3D9 GPU heap overhead.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+
         base.OnStartup(e);
 
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
@@ -64,7 +70,7 @@ public partial class App : Application
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
         _logger = new AppLogger();
-        _logger.Info(nameof(App), "EdgeGlide v1.0 starting silently in System Tray...");
+        _logger.Info(nameof(App), "EdgeGlide v1.1.0 starting silently in System Tray...");
 
         try
         {
@@ -116,8 +122,7 @@ public partial class App : Application
             _touchpadListener.DevicesChanged += OnTouchpadDevicesChanged;
             _touchpadListener.Initialize();
 
-            _hudWindow = new HudOverlayWindow();
-            _hudWindow.UpdatePositionSetting(_settings.HudPosition);
+            _memoryTrimmer = new MemoryTrimmer(IsTrimUnsafeBusy, _logger);
 
             _trayManager = new TrayManager(_themeService, _logger);
             _trayManager.SetActiveState(_settings.Enabled);
@@ -125,6 +130,8 @@ public partial class App : Application
             _trayManager.OpenSettingsRequested += ShowSettingsWindow;
             _trayManager.OpenDiagnosticsRequested += ShowDiagnosticWindow;
             _trayManager.ExitRequested += () => Shutdown(0);
+
+            _memoryTrimmer.ScheduleTrim(TimeSpan.FromSeconds(5), compact: true, "StartupSettle");
         }
         catch (Exception ex)
         {
@@ -327,13 +334,52 @@ public partial class App : Application
             return;
         }
 
+        _memoryTrimmer?.CancelPending();
+
         Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
             if (Volatile.Read(ref _shutdownExecuted) == 0 && _settings.Enabled)
             {
-                _hudWindow?.ShowFeedback(feedback);
+                EnsureHudWindow().ShowFeedback(feedback);
             }
         });
+    }
+
+    private HudOverlayWindow EnsureHudWindow()
+    {
+        if (_hudWindow is null)
+        {
+            var hud = new HudOverlayWindow();
+            hud.UpdatePositionSetting(_settings.HudPosition);
+            hud.FadeOutSettled += OnHudFadeOutSettled;
+            _hudWindow = hud;
+        }
+
+        return _hudWindow;
+    }
+
+    private void OnHudFadeOutSettled()
+    {
+        if (Volatile.Read(ref _shutdownExecuted) == 0)
+        {
+            _memoryTrimmer?.ScheduleTrim(TimeSpan.FromSeconds(15), compact: false, "HudIdle");
+        }
+    }
+
+    private bool IsTrimUnsafeBusy()
+    {
+        if (Volatile.Read(ref _shutdownExecuted) == 1)
+        {
+            return true;
+        }
+
+        if (_mouseHookGuard?.IsCursorFrozen == true)
+        {
+            return true;
+        }
+
+        GestureState? state = _gestureEngine?.State;
+        return state is GestureState.PendingEdge or GestureState.ActiveBrightness or GestureState.ActiveVolume;
     }
 
     private void OnToggleActiveRequested()
@@ -438,6 +484,7 @@ public partial class App : Application
             win.OpenDiagnosticsRequested -= ShowDiagnosticWindow;
             win.ResetToDefaultsRequested -= OnResetToDefaultsRequested;
             _settingsWindow = null;
+            _memoryTrimmer?.ScheduleTrim(TimeSpan.FromMilliseconds(300), compact: true, "SettingsClosed");
         };
 
         _settingsWindow = win;
@@ -480,7 +527,11 @@ public partial class App : Application
             _logger);
 
         win.SourceInitialized += (_, _) => _themeService?.ApplyWindowChrome(win, applyMica: false);
-        win.Closed += (_, _) => _diagnosticWindow = null;
+        win.Closed += (_, _) =>
+        {
+            _diagnosticWindow = null;
+            _memoryTrimmer?.ScheduleTrim(TimeSpan.FromMilliseconds(300), compact: true, "DiagnosticsClosed");
+        };
 
         _diagnosticWindow = win;
         win.Show();
@@ -545,12 +596,23 @@ public partial class App : Application
             _controlDispatcher.Dispose();
         }
 
+        _memoryTrimmer?.Dispose();
+        _memoryTrimmer = null;
+
         if (Dispatcher.CheckAccess())
         {
             _trayManager?.Dispose();
-            _hudWindow?.Close();
+            if (_hudWindow is not null)
+            {
+                _hudWindow.FadeOutSettled -= OnHudFadeOutSettled;
+                _hudWindow.Close();
+                _hudWindow = null;
+            }
+
             _settingsWindow?.Close();
+            _settingsWindow = null;
             _diagnosticWindow?.Close();
+            _diagnosticWindow = null;
         }
         else
         {

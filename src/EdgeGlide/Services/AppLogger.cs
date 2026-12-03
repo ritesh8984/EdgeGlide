@@ -7,6 +7,7 @@ namespace EdgeGlide.Services;
 /// <summary>
 /// Lightweight, non-blocking local file logger writing structured entries to
 /// %LocalAppData%\EdgeGlide\logs\edgeglide.log with 2 MB rolling rotation.
+/// Retains zero buffered log lines in memory when Diagnostics UI is closed.
 /// </summary>
 public sealed class AppLogger : IDisposable
 {
@@ -15,7 +16,6 @@ public sealed class AppLogger : IDisposable
     private readonly string _logFilePath;
     private readonly string _prevLogFilePath;
     private readonly BlockingCollection<string> _queue = new(boundedCapacity: 4096);
-    private readonly ConcurrentQueue<string> _recentLines = new();
     private readonly Thread _writerThread;
     private volatile bool _disposed;
 
@@ -42,7 +42,39 @@ public sealed class AppLogger : IDisposable
 
     public event Action<string>? EntryLogged;
 
-    public IReadOnlyList<string> GetRecentEntries() => _recentLines.ToArray();
+    public IReadOnlyList<string> GetRecentEntriesFromDisk(int maxLines = 150)
+    {
+        if (maxLines <= 0 || !File.Exists(_logFilePath))
+        {
+            return Array.Empty<string>();
+        }
+
+        var tail = new Queue<string>(Math.Min(maxLines, 256));
+        try
+        {
+            using var fs = new FileStream(_logFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(fs, Encoding.UTF8);
+            while (reader.ReadLine() is { } line)
+            {
+                if (tail.Count >= maxLines)
+                {
+                    tail.Dequeue();
+                }
+
+                tail.Enqueue(line);
+            }
+        }
+        catch (IOException)
+        {
+            // Ignore transient file access contention when opening Diagnostics.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Ignore transient permission issue cleanly.
+        }
+
+        return tail.Count == 0 ? Array.Empty<string>() : tail.ToArray();
+    }
 
     public void Info(string component, string message) => Write("INFO", component, message);
 
@@ -62,21 +94,21 @@ public sealed class AppLogger : IDisposable
         }
 
         string line = $"{DateTimeOffset.Now:yyyy-MM-ddTHH:mm:ss.fffK} | {level,-5} | {component} | {message}";
-        _recentLines.Enqueue(line);
-        while (_recentLines.Count > 100 && _recentLines.TryDequeue(out _))
-        {
-        }
 
         // Non-blocking try-add so high-rate input threads never stall if disk is slow.
         _queue.TryAdd(line);
 
-        try
+        Action<string>? listener = EntryLogged;
+        if (listener is not null)
         {
-            EntryLogged?.Invoke(line);
-        }
-        catch (Exception)
-        {
-            // UI subscribers may detach during shutdown; disk logging continues independently.
+            try
+            {
+                listener.Invoke(line);
+            }
+            catch (Exception)
+            {
+                // UI subscribers may detach during shutdown; disk logging continues independently.
+            }
         }
     }
 

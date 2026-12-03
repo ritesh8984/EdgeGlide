@@ -784,7 +784,7 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0"
-                           Text="EdgeGlide v1.0  •  All processing stays local"
+                           Text="EdgeGlide v1.1  •  All processing stays local"
                            FontSize="11.5"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource ThemeTextSecondary}" />

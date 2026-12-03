@@ -290,4 +290,26 @@ public sealed class EdgeGestureEngineTests
         Assert.Equal(AppSettings.MinSensitivity, norm.Sensitivity);
         Assert.Equal("EdgeAligned", norm.HudPosition);
     }
+
+    [Fact]
+    public void TouchFrame_CreateEmptyAndCreateSingle_BehaveAsImmutableReadOnlyList()
+    {
+        TouchFrame empty = TouchFrame.CreateEmpty(IntPtr.Zero, 100);
+        Assert.Equal(0, empty.ContactCount);
+        Assert.Empty(empty.Contacts);
+        Assert.Throws<ArgumentOutOfRangeException>(() => empty.Contacts[0]);
+
+        var contact = new TouchContact(7, 50, 400, 0.05, 0.45, true, true);
+        TouchFrame single = TouchFrame.CreateSingle(IntPtr.Zero, contact, 200);
+        Assert.Equal(1, single.ContactCount);
+        Assert.Single(single.Contacts);
+        Assert.Equal(contact, single.Contacts[0]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => single.Contacts[1]);
+
+        var engine = new EdgeGestureEngine(new AppSettings(), null, TicksPerSecond);
+        engine.ProcessFrame(single);
+        Assert.Equal(GestureState.PendingEdge, engine.State);
+        engine.ProcessFrame(empty);
+        Assert.Equal(GestureState.Idle, engine.State);
+    }
 }

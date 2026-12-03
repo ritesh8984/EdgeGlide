@@ -247,14 +247,16 @@ public sealed class AudioService : IAudioService, IMMNotificationClient
         _activeDevice?.Dispose();
         _activeDevice = null;
 
+        MMDevice? device = null;
         try
         {
-            MMDevice device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             // Touch AudioEndpointVolume eagerly so availability is verified on bind.
             _ = device.AudioEndpointVolume.MasterVolumeLevelScalar;
 
             _activeDevice = device;
-            _activeDeviceName = device.FriendlyName;
+            device = null;
+            _activeDeviceName = _activeDevice.FriendlyName;
             _isAvailable = true;
 
             _logger.Info(nameof(AudioService), $"Bound default audio render endpoint: {_activeDeviceName}");
@@ -262,6 +264,7 @@ public sealed class AudioService : IAudioService, IMMNotificationClient
         }
         catch (Exception ex) when (ex is COMException or InvalidComObjectException)
         {
+            device?.Dispose();
             _isAvailable = false;
             _activeDeviceName = "No active audio output";
             int code = ex is COMException comEx ? comEx.ErrorCode : ex.HResult;

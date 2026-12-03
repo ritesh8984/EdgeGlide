@@ -47,6 +47,7 @@ public partial class Phase1DiagnosticWindow : Window
     private double _displayVolume = 50.0;
     private bool _displayMuted;
     private bool _displayDryRun;
+    private volatile bool _isClosed;
 
     internal Phase1DiagnosticWindow(
         RawTouchpadListener listener,
@@ -81,7 +82,7 @@ public partial class Phase1DiagnosticWindow : Window
         UpdateHardwareEndpoints();
         QueueGestureUiRefresh();
 
-        foreach (string existingLine in _logger.GetRecentEntries())
+        foreach (string existingLine in _logger.GetRecentEntriesFromDisk(MaxVisibleLogLines))
         {
             if (_visibleLines.Count >= MaxVisibleLogLines)
             {
@@ -108,6 +109,7 @@ public partial class Phase1DiagnosticWindow : Window
 
         Closed += (_, _) =>
         {
+            _isClosed = true;
             _listener.DevicesChanged -= OnDevicesChanged;
             _listener.TouchFrameReceived -= OnTouchFrameReceived;
             _engine.GestureStateChanged -= OnGestureStateChanged;
@@ -116,17 +118,48 @@ public partial class Phase1DiagnosticWindow : Window
             _controlDispatcher.VolumeLevelChanged -= OnVolumeLevelChanged;
             _audioService.EndpointChanged -= OnAudioEndpointChanged;
             _logger.EntryLogged -= OnEntryLogged;
+
+            lock (_logLock)
+            {
+                _visibleLines.Clear();
+            }
+
+            LogOutputBox.Clear();
+            DeviceSummaryText.Text = string.Empty;
+            LiveContactsText.Text = string.Empty;
         };
     }
 
     private void OnDevicesChanged(IReadOnlyList<TouchpadDeviceInfo> devices)
     {
-        Dispatcher.BeginInvoke(() => UpdateDeviceSummary(devices));
+        if (_isClosed)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isClosed)
+            {
+                UpdateDeviceSummary(devices);
+            }
+        });
     }
 
     private void OnAudioEndpointChanged(string deviceName)
     {
-        Dispatcher.BeginInvoke(UpdateHardwareEndpoints);
+        if (_isClosed)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isClosed)
+            {
+                UpdateHardwareEndpoints();
+            }
+        });
     }
 
     private void UpdateHardwareEndpoints()
@@ -163,6 +196,11 @@ public partial class Phase1DiagnosticWindow : Window
 
     private void OnTouchFrameReceived(TouchFrame frame)
     {
+        if (_isClosed)
+        {
+            return;
+        }
+
         var sb = new StringBuilder();
         if (frame.Contacts.Count == 0)
         {
@@ -200,8 +238,11 @@ public partial class Phase1DiagnosticWindow : Window
             Dispatcher.BeginInvoke(() =>
             {
                 Interlocked.Exchange(ref _uiTouchUpdateQueued, 0);
-                ContactCountText.Text = $"ContactCount: {_latestCount}";
-                LiveContactsText.Text = _latestContactsSummary;
+                if (!_isClosed)
+                {
+                    ContactCountText.Text = $"ContactCount: {_latestCount}";
+                    LiveContactsText.Text = _latestContactsSummary;
+                }
             });
         }
     }
@@ -254,11 +295,20 @@ public partial class Phase1DiagnosticWindow : Window
 
     private void QueueGestureUiRefresh()
     {
+        if (_isClosed)
+        {
+            return;
+        }
+
         if (Interlocked.Exchange(ref _uiGestureUpdateQueued, 1) == 0)
         {
             Dispatcher.BeginInvoke(() =>
             {
                 Interlocked.Exchange(ref _uiGestureUpdateQueued, 0);
+                if (_isClosed)
+                {
+                    return;
+                }
 
                 GestureState state;
                 EdgeSide edge;
@@ -326,6 +376,11 @@ public partial class Phase1DiagnosticWindow : Window
 
     private void OnEntryLogged(string line)
     {
+        if (_isClosed)
+        {
+            return;
+        }
+
         lock (_logLock)
         {
             if (_visibleLines.Count >= MaxVisibleLogLines)
@@ -341,6 +396,11 @@ public partial class Phase1DiagnosticWindow : Window
             Dispatcher.BeginInvoke(() =>
             {
                 Interlocked.Exchange(ref _uiLogUpdateQueued, 0);
+                if (_isClosed)
+                {
+                    return;
+                }
+
                 string snapshot;
                 lock (_logLock)
                 {

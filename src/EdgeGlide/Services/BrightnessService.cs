@@ -206,7 +206,7 @@ public sealed class BrightnessService : IBrightnessService
                 using ManagementBaseObject inParams = _cachedMethodsObject.GetMethodParameters("WmiSetBrightness");
                 inParams["Timeout"] = (uint)1;
                 inParams["Brightness"] = clamped;
-                _cachedMethodsObject.InvokeMethod("WmiSetBrightness", inParams, null);
+                using ManagementBaseObject? _ = _cachedMethodsObject.InvokeMethod("WmiSetBrightness", inParams, null);
                 return true;
             }
             catch (ManagementException ex)
@@ -233,7 +233,7 @@ public sealed class BrightnessService : IBrightnessService
                 using ManagementBaseObject inParams = _cachedMethodsObject.GetMethodParameters("WmiSetBrightness");
                 inParams["Timeout"] = (uint)1;
                 inParams["Brightness"] = clamped;
-                _cachedMethodsObject.InvokeMethod("WmiSetBrightness", inParams, null);
+                using ManagementBaseObject? _ = _cachedMethodsObject.InvokeMethod("WmiSetBrightness", inParams, null);
                 return true;
             }
             catch (ManagementException ex)

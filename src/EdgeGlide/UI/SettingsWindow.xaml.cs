@@ -115,6 +115,14 @@ public partial class SettingsWindow : Window
         _touchpadListener.TouchFrameReceived -= OnTouchFrameReceived;
         _gestureEngine.GestureStateChanged -= OnGestureStateChanged;
 
+        lock (_telemetryLock)
+        {
+            _latestTouchFrame = null;
+        }
+
+        _contactDots.Clear();
+        DiagnosticPadCanvas.Children.Clear();
+
         base.OnClosed(e);
     }
 
